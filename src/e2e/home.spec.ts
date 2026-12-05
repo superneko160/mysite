@@ -53,6 +53,13 @@ test("ダークモード切り替えが機能する", async ({ page }) => {
 });
 
 test("コンタクトフォームでメッセージを送信できる", async ({ page }) => {
+  await page.route("**/api/contact", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ body: "Message sent." }),
+    });
+  });
   await page.goto("/");
 
   // Links & Contactセクションまでスクロール
@@ -65,13 +72,11 @@ test("コンタクトフォームでメッセージを送信できる", async ({
     .fill("Test message");
 
   // メッセージを送信
+  const dialogPromise = page.waitForEvent("dialog");
   await page.getByRole("button", { name: "Send Message" }).click();
-
-  // アラートを待機して確認
-  page.on("dialog", async (dialog) => {
-    expect(dialog.message()).toContain("Message sent");
-    await dialog.accept();
-  });
+  const dialog = await dialogPromise;
+  expect(dialog.message()).toContain("Message sent");
+  await dialog.accept();
 
   // フォームがリセットされたことを確認
   await expect(page.getByPlaceholder("Your@email.com")).toHaveValue("");
